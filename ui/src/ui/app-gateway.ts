@@ -377,12 +377,17 @@ function handleTerminalChatEvent(
   // replace the now-cleared streaming state.
   if (hadToolEvents && state === "final") {
     const completedRunId = runId ?? null;
-    void loadChatHistory(host as unknown as ChatState).finally(() => {
-      if (completedRunId && host.chatRunId && host.chatRunId !== completedRunId) {
-        return;
-      }
-      resetToolStream(toolHost);
-      flushQueue();
+    // Delay history reload by one microtask to ensure the transcript has been
+    // flushed to disk before we read it. Without this, the history response may
+    // miss the final message if the filesystem has not yet committed the write.
+    queueMicrotask(() => {
+      void loadChatHistory(host as unknown as ChatState).finally(() => {
+        if (completedRunId && host.chatRunId && host.chatRunId !== completedRunId) {
+          return;
+        }
+        resetToolStream(toolHost);
+        flushQueue();
+      });
     });
     return true;
   }
